@@ -2962,7 +2962,7 @@ function extraerJsonDeTexto($texto) {
 // Helper para llamar a Gemini con resolución IPv4 forzada, soporte multimodal (`inline_data`) y fallback rápido sin agotar el timeout HTTP del servidor
 function llamarGemini($apiKey, $prompt, $jsonMode = false, $timeoutSec = 20, $inlineParts = []) {
     $primaryModel = defined('GEMINI_MODEL') ? GEMINI_MODEL : 'gemini-flash-latest';
-    $modelsToTry = array_values(array_unique([$primaryModel, 'gemini-2.0-flash', 'gemini-1.5-flash']));
+    $modelsToTry = array_values(array_unique([$primaryModel, 'gemini-3.8-flash', 'gemini-flash-lite-latest']));
     $lastError = 'Error desconocido al conectar con Gemini';
 
     $parts = [['text' => limpiarTextoUtf8Seguro($prompt)]];
