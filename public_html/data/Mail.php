@@ -185,13 +185,13 @@ class Mail
         $diasAtraso         = isset($datosDoc['dias_atraso']) ? (int)$datosDoc['dias_atraso'] : 0;
 
         $textoAtraso = ($diasAtraso <= 0)
-            ? "Plazo cumplido hoy ({$fechaPlazo})"
+            ? "Hoy se cumple plazo ({$fechaPlazo})"
             : ($diasAtraso === 1 ? "1 día de atraso (venció el {$fechaPlazo})" : "{$diasAtraso} días de atraso (venció el {$fechaPlazo})");
 
         $asuntoHtml = "<div style='background-color:#fdf2f2;border-left:5px solid #d9534f;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
-            . "<h3 style='margin:0 0 8px 0;color:#b52b27;'>⚠️ Alerta de Documento con Fecha de Plazo Cumplida (En Atraso) — Rol: RESPONSABLE</h3>"
+            . "<h3 style='margin:0 0 8px 0;color:#b52b27;'>⚠️ Alerta de Documento con Fecha de Plazo se Cumple hoy — Rol: RESPONSABLE</h3>"
             . "<p style='margin:0;color:#333;'>Estimado(a) <strong>{$nombreDestinatario}</strong>,<br/>"
-            . "Se le informa que el siguiente documento asignado a usted como <strong>Responsable principal</strong> ya cumplió su <strong>Fecha de Plazo</strong> y aún se encuentra en estado <strong>Pendiente</strong>. "
+            . "Se le informa que el siguiente documento asignado a usted como <strong>Responsable principal</strong> hoy cumple su <strong>Fecha de Plazo</strong> y aún se encuentra en estado <strong>Pendiente</strong>. "
             . "Por favor, gestione su respuesta o cierre en el Sistema de Gestión Documental a la brevedad.</p>"
             . "</div>"
             . "<table style='border-collapse:collapse;width:100%;max-width:680px;font-family:Arial,sans-serif;font-size:14px;'>"
@@ -238,7 +238,7 @@ class Mail
         $diasAtraso         = isset($datosDoc['dias_atraso']) ? (int)$datosDoc['dias_atraso'] : 0;
 
         $textoAtraso = ($diasAtraso <= 0)
-            ? "Plazo cumplido hoy ({$fechaPlazo})"
+            ? "Hoy se cumple plazo ({$fechaPlazo})"
             : ($diasAtraso === 1 ? "1 día de atraso (venció el {$fechaPlazo})" : "{$diasAtraso} días de atraso (venció el {$fechaPlazo})");
 
         $asuntoHtml = "<div style='background-color:#fcf8e3;border-left:5px solid #f0ad4e;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
