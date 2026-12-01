@@ -16,18 +16,12 @@ if (!defined('GEMINI_MODEL')) {
     define('GEMINI_MODEL', 'gemini-flash-latest');
 }
 
-if (!defined('CONTRATOS_AUTORIZADOS_CHAT_IA')) {
-    // IDs de contratos con acceso al módulo Chat con IA:
-    // 41 = LOS VILOS-LA SERENA
-    // 79 = CHILLAN COLLIPULLI III
-    define('CONTRATOS_AUTORIZADOS_CHAT_IA', [41, 79]);
-}
-
 if (!function_exists('contratoTieneAccesoChatIA')) {
     /**
-     * Determina si un contrato tiene acceso al módulo Chat con IA (IDs autorizados: 41 y 79).
+     * Determina si un contrato tiene acceso al módulo Chat con IA.
+     * Actualmente el módulo está habilitado para todos los contratos (cualquier ID válido).
      */
     function contratoTieneAccesoChatIA($idContrato, $nombreContrato = '') {
-        return in_array((int)$idContrato, CONTRATOS_AUTORIZADOS_CHAT_IA, true);
+        return (int)$idContrato > 0;
     }
 }
