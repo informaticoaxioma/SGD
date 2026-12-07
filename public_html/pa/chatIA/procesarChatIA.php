@@ -349,12 +349,20 @@ function construirBaseWhereDocumentos($userContractId, $userId, $filters = [], $
     }
 
     if (!empty($filters['materia'])) {
-        $where .= " AND (" . sqlLikeUtf8('dd.materia') . " OR " . sqlLikeUtf8('dd.antecedente') . " OR " . sqlLikeUtf8('dd.comentario') . ")";
         $likeM = "%" . trim($filters['materia']) . "%";
-        $params[] = $likeM;
-        $params[] = $likeM;
-        $params[] = $likeM;
-        $types .= "sss";
+        if (!empty($filters['solo_materia'])) {
+            // Búsqueda de documentos asociados a una palabra/término: match contra la materia y el antecedente del documento
+            $where .= " AND (" . sqlLikeUtf8('dd.materia') . " OR " . sqlLikeUtf8('dd.antecedente') . ")";
+            $params[] = $likeM;
+            $params[] = $likeM;
+            $types .= "ss";
+        } else {
+            $where .= " AND (" . sqlLikeUtf8('dd.materia') . " OR " . sqlLikeUtf8('dd.antecedente') . " OR " . sqlLikeUtf8('dd.comentario') . ")";
+            $params[] = $likeM;
+            $params[] = $likeM;
+            $params[] = $likeM;
+            $types .= "sss";
+        }
     }
 
     if (!empty($filters['doc_nombre'])) {
@@ -2942,6 +2950,71 @@ foreach ($usuariosContrato as $uc) {
 }
 
 // Helper para limpiar y decodificar respuestas JSON de Gemini aunque incluyan bloques ```json
+/**
+ * Detecta si la consulta pide los documentos asociados a una palabra o término libre
+ * (ej. "documentos asociados a FANTASILANDIA") y retorna ese término para buscarlo en la materia y el antecedente.
+ * Retorna null si no aplica (ej. si el término es un código de documento, de proceso o un responsable del contrato).
+ */
+function detectarTerminoMateriaEnConsulta($query, $docNumeroDetectado = null, $numProcesoDetectado = null, $nombresResponsables = []) {
+    if ($docNumeroDetectado !== null || $numProcesoDetectado !== null) {
+        return null;
+    }
+
+    $sujeto = '(?:documentos?|docs?|cartas?|oficios?|informes?|memor[aá]ndums?|resoluciones?|providencias?|registros?|archivos?)';
+    $conector = '(?:(?:que\s+(?:est[eé]n|estan|se\s+encuentren)\s+)?(?:asociad[oa]s?|relacionad[oa]s?|vinculad[oa]s?|referid[oa]s?|referentes?|correspondientes?)\s+(?:a\s+la|a\s+los|a\s+las|al|a|con\s+la|con\s+el|con\s+los|con|de\s+la|del|de)'
+        . '|(?:sobre|acerca\s+de|respecto\s+(?:a|de)|con\s+(?:la\s+)?materia|de\s+materia|cuya\s+materia\s+(?:sea|contenga|incluya|diga)|que\s+(?:mencionen|menciona|contengan|contenga|hablen\s+de|hable\s+de|digan|incluyan|traten\s+(?:de|sobre))|con\s+(?:la\s+)?palabra|con\s+(?:el\s+)?t[eé]rmino))';
+    $patron = '/\b' . $sujeto . '\s+(?:\w+\s+){0,2}?' . $conector . '\s+(?:(?:la\s+)?palabra\s+|(?:el\s+)?t[eé]rmino\s+|(?:la\s+)?materia\s+)?(.+)$/iu';
+
+    if (!preg_match($patron, $query, $m)) {
+        return null;
+    }
+
+    $termino = trim($m[1]);
+
+    // Si el término viene entre comillas, usar solo el contenido entrecomillado
+    if (preg_match('/["“”«\'‘’]([^"“”»\'‘’]{2,120})["“”»\'‘’]/u', $termino, $mq)) {
+        $termino = trim($mq[1]);
+    } else {
+        // Cortar en signos de puntuación y en calificadores posteriores (estado, flujo, fechas, Excel, cortesía, etc.)
+        $termino = preg_split('/[?¿!¡.,;:()\[\]]/u', $termino)[0];
+        $termino = preg_split('/\s+(?:que\s+(?:est[eé]n|estan|sean)|pendientes?|cerrad[oa]s?|de\s+entrada|de\s+salida|en\s+(?:el|la|los|las)\s+(?:a[ñn]o|mes|sistema|contrato|planilla|excel)|en\s+(?:excel|una\s+planilla)|del\s+(?:a[ñn]o|mes|contrato)|de\s+(?:este|el)\s+(?:a[ñn]o|mes)|durante|desde|hasta|entre|(?:en|de|del)\s+(?:19|20)\d{2}|(?:19|20)\d{2}|en\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)|y\s+(?:genera|gen[eé]rame|exporta|exp[oó]rtame|descarga|desc[aá]rgame|dame|mu[eé]strame|lista)|por\s+favor|porfa|gracias)\b/iu', $termino)[0];
+    }
+
+    $termino = trim(preg_replace('/\s+/u', ' ', $termino), " \t\n\r\0\x0B\"'“”«»‘’");
+    // Quitar artículos iniciales sobrantes
+    $termino = trim(preg_replace('/^(?:(?:el|la|los|las|un|una|al|del|de)\s+)+/iu', '', $termino));
+
+    if (mb_strlen($termino) < 3 || mb_strlen($termino) > 120) {
+        return null;
+    }
+
+    // Descartar términos genéricos que no son una materia (ej. "documentos del contrato", "documentos de mi contrato")
+    $terminoNorm = normalizarTexto($termino);
+    $genericos = [
+        'contrato', 'mi contrato', 'este contrato', 'mis documentos', 'mi', 'mio', 'mios', 'mi usuario', 'usuario', 'sistema', 'sgd',
+        'este mes', 'este ano', 'mes', 'ano', 'hoy', 'ayer', 'seguimiento', 'entrada', 'salida', 'pendiente', 'pendientes',
+        'cerrado', 'cerrados', 'excel', 'planilla', 'documento', 'documentos', 'proceso', 'procesos', 'responsable', 'responsables'
+    ];
+    if (in_array($terminoNorm, $genericos, true) || preg_match('/^(?:mi|mis|este|esta|estos|estas)\b/u', $terminoNorm)) {
+        return null;
+    }
+
+    // Si el término es un cargo (ej. "Jefe Asesoría", "Encargada de Gestión"), se trata como responsable/remitente, no como materia
+    if (preg_match('/^(?:jefe|jefa|encargad[oa]|asesor[a]?|gerente|director[a]?|inspector[a]?|administrador[a]?|coordinador[a]?|supervisor[a]?|analista|ingenier[oa])\b/u', $terminoNorm)) {
+        return null;
+    }
+
+    // Si el término corresponde a un responsable/usuario del contrato, no es una materia
+    foreach ((array)$nombresResponsables as $nomResp) {
+        $nomNorm = normalizarTexto($nomResp);
+        if ($nomNorm !== '' && ($nomNorm === $terminoNorm || (mb_strlen($terminoNorm) >= 4 && mb_strpos($nomNorm, $terminoNorm) === 0 && mb_strpos($terminoNorm, ' ') !== false))) {
+            return null;
+        }
+    }
+
+    return $termino;
+}
+
 function extraerJsonDeTexto($texto) {
     $limpio = trim((string)$texto);
     $limpio = preg_replace('/^```(?:json)?\s*/i', '', $limpio);
@@ -4048,6 +4121,17 @@ if (preg_match('/\b([A-Z]{2,15}(?:[.\-\/][A-Z0-9]{1,15})*\s*(?::\s*)?(?:N[°ºo]
     }
 }
 
+// Detectar de forma determinista en PHP búsquedas de documentos asociados a una palabra o término libre
+// (ej. "Búscame los documentos asociados a FANTASILANDIA", "documentos relacionados con Fantasilandia",
+// "documentos sobre FANTASILANDIA", "documentos que mencionen 'Parque Fantasilandia'", "documentos con materia X").
+// El término detectado se busca y hace match contra la materia y el antecedente de los documentos.
+$materiaPalabraDetectada = detectarTerminoMateriaEnConsulta($query, $docNumeroExplicitoDetectado, $numProcesoExplicitoDetectado, $nombresResponsablesContrato);
+if ($materiaPalabraDetectada !== null) {
+    // "documentos relacionados con X" sin un código de documento NO es una consulta de documentos relacionados/seguimiento
+    $esConsultaRelacionadosPre = false;
+    $esConsultaContenidoArchivoPre = false;
+}
+
 // Detectar fechas explícitas escritas en la consulta (YYYY-MM-DD o DD-MM-YYYY / DD/MM/YYYY)
 $fechasExplicitasEnQuery = [];
 if (preg_match_all('/\b(\d{4})-(\d{2})-(\d{2})\b/', $query, $mIsoDates, PREG_SET_ORDER)) {
@@ -4105,7 +4189,7 @@ Debes retornar EXCLUSIVAMENTE un objeto JSON estructurado con las siguientes cla
   - 'remitente': string o null (nombre, apellido o cargo de la entidad remitente si se buscan documentos enviados/remitidos por alguien)
   - 'destinatario': string o null (nombre, apellido o cargo de la entidad destinataria si se buscan documentos dirigidos/enviados a alguien)
   - 'tipo_documento': string o null (si filtra por un tipo de documento específico como Oficio, Carta, Informe; si pide clasificar 'por tipo de documento', pon null aquí y usa 'clasificar_por': 'tipo_documento')
-  - 'materia': string o null (si se busca o cuenta por una materia o asunto específico)
+  - 'materia': string o null (si se busca o cuenta por una materia o asunto específico. Si el usuario pide los documentos asociados, relacionados, vinculados o referidos a una palabra o término cualquiera que NO sea un código de documento ni un responsable/cargo (ej. 'Búscame los documentos asociados a FANTASILANDIA' -> 'FANTASILANDIA'), pon ese término aquí, deja 'keywords' vacío y 'es_consulta_relacionados' en false)
   - 'subcontrato': string o null (si se menciona un subcontrato específico)
   - 'usuario_nombre': string o null (si la intención es 'user' y se busca información de un usuario)
   - 'usuario_correo': string o null (si se busca un email de usuario específico)
@@ -4191,6 +4275,21 @@ if ($docNumeroExplicitoDetectado !== null) {
     if (empty($filters['doc_numero']) || mb_strlen($docNumeroExplicitoDetectado) > mb_strlen(trim((string)$filters['doc_numero']))) {
         $filters['doc_numero'] = $docNumeroExplicitoDetectado;
     }
+}
+
+// Si detectamos en PHP una búsqueda de documentos asociados a una palabra/término (ej. "documentos asociados a FANTASILANDIA"),
+// el término se busca y hace match con la materia y el antecedente de los documentos (no como palabra clave general ni como documento relacionado)
+if ($materiaPalabraDetectada !== null) {
+    $filters['materia'] = $materiaPalabraDetectada;
+    $filters['solo_materia'] = true;
+    $filters['es_consulta_relacionados'] = false;
+    $filters['es_consulta_contenido_archivo'] = false;
+    $filters['doc_numero'] = null;
+    $filters['doc_nombre'] = null;
+    $keywords = [];
+    $intent = 'document';
+} else {
+    $filters['solo_materia'] = false;
 }
 
 // Si el usuario escribió una fecha explícita en su consulta y Paso 1 no la colocó en fecha_desde/fecha_hasta, asignarla
