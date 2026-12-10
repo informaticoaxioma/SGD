@@ -544,7 +544,7 @@ class Mail
             . "<tr><td style='{$td1}'><strong>Incluye:</strong></td><td style='{$td2}'>{$incluye}</td></tr>"
             . "<tr><td style='{$td1}'><strong>Comentarios:</strong></td><td style='{$td2}'>{$comentario}</td></tr>"
             . "<tr><td style='{$td1}'><strong>Fecha Recepción:</strong></td><td style='{$td2}'>{$fechaRecepcion}</td></tr>"
-            . "<tr><td style='{$td1}'><strong>Fecha Plazo (Vencimiento):</strong></td><td style='{$td2}color:#d9534f;font-weight:bold;'>{$fechaPlazo}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Fecha Plazo (Vencimiento):</strong></td><td style='{$td2}color:#1f4e79;font-weight:bold;'>{$fechaPlazo}</td></tr>"
             . "<tr><td style='{$td1}'><strong>Tiempo para el plazo:</strong></td><td style='{$td2}font-weight:bold;'>{$textoPlazo}</td></tr>";
     }
 
@@ -571,15 +571,15 @@ class Mail
         $td1 = "padding:6px 10px;border:1px solid #ddd;background:#f9f9f9;";
         $td2 = "padding:6px 10px;border:1px solid #ddd;";
 
-        $asuntoHtml = "<div style='background-color:#fdf2f2;border-left:5px solid #d9534f;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
-            . "<h3 style='margin:0 0 8px 0;color:#b52b27;'>📄 Asignación de Documento de Entrada — Rol: RESPONSABLE</h3>"
+        $asuntoHtml = "<div style='background-color:#eaf2fb;border-left:5px solid #337ab7;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
+            . "<h3 style='margin:0 0 8px 0;color:#1f4e79;'>📄 Asignación de Documento de Entrada — Rol: RESPONSABLE</h3>"
             . "<p style='margin:0;color:#333;'>Estimado(a) <strong>{$nombreDestinatario}</strong>,<br/>"
             . "Se le informa que se le ha asignado el siguiente documento de entrada en calidad de <strong>Responsable principal</strong>. "
             . "Por favor, gestione su respuesta o cierre en el Sistema de Gestión Documental antes de la <strong>Fecha de Plazo</strong>.</p>"
             . "</div>"
             . "<table style='border-collapse:collapse;width:100%;max-width:680px;font-family:Arial,sans-serif;font-size:14px;'>"
             . "<tr><td style='{$td1}width:35%;'><strong>Rol Asignado:</strong></td>"
-            . "<td style='{$td2}'><span style='background:#d9534f;color:#fff;padding:2px 8px;border-radius:3px;font-weight:bold;'>Responsable Principal</span></td></tr>"
+            . "<td style='{$td2}'><span style='background:#337ab7;color:#fff;padding:2px 8px;border-radius:3px;font-weight:bold;'>Responsable Principal</span></td></tr>"
             . $this->generarFilasAsignacion($datosDoc)
             . ($listaCorresp !== '' ? "<tr><td style='{$td1}'><strong>Corresponsable(s) en copia de gestión:</strong></td><td style='{$td2}'>{$listaCorresp}</td></tr>" : "")
             . "</table>"
@@ -598,15 +598,15 @@ class Mail
         $td1 = "padding:6px 10px;border:1px solid #ddd;background:#f9f9f9;";
         $td2 = "padding:6px 10px;border:1px solid #ddd;";
 
-        $asuntoHtml = "<div style='background-color:#fcf8e3;border-left:5px solid #f0ad4e;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
-            . "<h3 style='margin:0 0 8px 0;color:#8a6d3b;'>📄 Asignación de Documento de Entrada — Rol: CORRESPONSABLE</h3>"
+        $asuntoHtml = "<div style='background-color:#eef6fc;border-left:5px solid #5bc0de;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
+            . "<h3 style='margin:0 0 8px 0;color:#31708f;'>📄 Asignación de Documento de Entrada — Rol: CORRESPONSABLE</h3>"
             . "<p style='margin:0;color:#333;'>Estimado(a) <strong>{$nombreDestinatario}</strong>,<br/>"
             . "Se le informa que se le ha asignado el siguiente documento de entrada en calidad de <strong>Corresponsable</strong>. "
             . "Se solicita coordinar o apoyar al Responsable principal (<strong>{$nombreResponsable}</strong>) para su gestión dentro de la <strong>Fecha de Plazo</strong>.</p>"
             . "</div>"
             . "<table style='border-collapse:collapse;width:100%;max-width:680px;font-family:Arial,sans-serif;font-size:14px;'>"
             . "<tr><td style='{$td1}width:35%;'><strong>Rol Asignado:</strong></td>"
-            . "<td style='{$td2}'><span style='background:#f0ad4e;color:#fff;padding:2px 8px;border-radius:3px;font-weight:bold;'>Corresponsable</span></td></tr>"
+            . "<td style='{$td2}'><span style='background:#5bc0de;color:#fff;padding:2px 8px;border-radius:3px;font-weight:bold;'>Corresponsable</span></td></tr>"
             . "<tr><td style='{$td1}'><strong>Responsable Principal:</strong></td><td style='{$td2}'><strong>{$nombreResponsable}</strong></td></tr>"
             . $this->generarFilasAsignacion($datosDoc)
             . "</table>"
