@@ -488,6 +488,243 @@ class Mail
     }
 
     /**
+     * Escapa un valor para el HTML del correo evitando doble escape
+     * (los textos del documento se guardan ya pasados por htmlspecialchars).
+     */
+    private function escaparCampoCorreo($valor, $porDefecto)
+    {
+        $valor = trim(html_entity_decode((string)($valor ?? ''), ENT_QUOTES, 'UTF-8'));
+        return htmlspecialchars($valor !== '' ? $valor : $porDefecto, ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * Construye la URL directa al detalle de un documento.
+     */
+    private function urlDetalleDocumento($idDocumento)
+    {
+        return "https://sgd.axioma.cl/pa/buscador/detalleDocumentoBuscador.php?idDocumento=" . (int)$idDocumento;
+    }
+
+    /**
+     * Genera las filas comunes (datos del documento) de los correos de asignación.
+     */
+    private function generarFilasAsignacion($datosDoc)
+    {
+        $td1 = "padding:6px 10px;border:1px solid #ddd;background:#f9f9f9;";
+        $td2 = "padding:6px 10px;border:1px solid #ddd;";
+
+        $tipoDoc           = $this->escaparCampoCorreo($datosDoc['tipo_documento'] ?? '', 'Documento');
+        $numDoc            = $this->escaparCampoCorreo($datosDoc['num_documento'] ?? '', 'S/N');
+        $numProv           = $this->escaparCampoCorreo($datosDoc['num_providencia'] ?? '', 'S/I');
+        $numProceso        = $this->escaparCampoCorreo($datosDoc['num_proceso'] ?? '', 'S/I');
+        $materia           = $this->escaparCampoCorreo($datosDoc['materia'] ?? '', 'Sin materia');
+        $incluye           = $this->escaparCampoCorreo($datosDoc['incluye'] ?? '', 'S/I');
+        $comentario        = $this->escaparCampoCorreo($datosDoc['comentario'] ?? '', 'Sin comentarios');
+        $fechaRecepcion    = $this->escaparCampoCorreo($datosDoc['fecha_recepcion_fmt'] ?? '', 'S/I');
+        $fechaPlazo        = $this->escaparCampoCorreo($datosDoc['fecha_plazo_fmt'] ?? '', 'S/I');
+        $nombreContrato    = $this->escaparCampoCorreo($datosDoc['nombre_contrato'] ?? '', '');
+        $nombreSubcontrato = $this->escaparCampoCorreo($datosDoc['nombre_subcontrato'] ?? '', '');
+        $diasRestantes     = isset($datosDoc['dias_restantes']) ? (int)$datosDoc['dias_restantes'] : null;
+
+        if ($diasRestantes === null) {
+            $textoPlazo = "Vence el {$fechaPlazo}";
+        } elseif ($diasRestantes < 0) {
+            $textoPlazo = abs($diasRestantes) === 1 ? "Vencido hace 1 día" : "Vencido hace " . abs($diasRestantes) . " días";
+        } elseif ($diasRestantes === 0) {
+            $textoPlazo = "El plazo vence hoy";
+        } else {
+            $textoPlazo = $diasRestantes === 1 ? "Queda 1 día" : "Quedan {$diasRestantes} días";
+        }
+
+        return ($nombreContrato !== '' ? "<tr><td style='{$td1}'><strong>Contrato / Subcontrato:</strong></td><td style='{$td2}'>{$nombreContrato}" . ($nombreSubcontrato !== '' ? " — {$nombreSubcontrato}" : "") . "</td></tr>" : "")
+            . "<tr><td style='{$td1}'><strong>Tipo y N° Documento:</strong></td><td style='{$td2}'><strong>{$tipoDoc} N° {$numDoc}</strong></td></tr>"
+            . "<tr><td style='{$td1}'><strong>Número Providencia:</strong></td><td style='{$td2}'>{$numProv}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Número Proceso:</strong></td><td style='{$td2}'>{$numProceso}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Materia:</strong></td><td style='{$td2}'>{$materia}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Incluye:</strong></td><td style='{$td2}'>{$incluye}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Comentarios:</strong></td><td style='{$td2}'>{$comentario}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Fecha Recepción:</strong></td><td style='{$td2}'>{$fechaRecepcion}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Fecha Plazo (Vencimiento):</strong></td><td style='{$td2}color:#d9534f;font-weight:bold;'>{$fechaPlazo}</td></tr>"
+            . "<tr><td style='{$td1}'><strong>Tiempo para el plazo:</strong></td><td style='{$td2}font-weight:bold;'>{$textoPlazo}</td></tr>";
+    }
+
+    /**
+     * Genera el pie con el link directo al detalle del documento.
+     */
+    private function generarPieLinkDetalle($idDocumento, $texto)
+    {
+        $url = htmlspecialchars($this->urlDetalleDocumento($idDocumento), ENT_QUOTES, 'UTF-8');
+        return "<p style='margin-top:14px;font-family:Arial,sans-serif;font-size:13px;'>{$texto}</p>"
+            . "<p style='margin:10px 0;font-family:Arial,sans-serif;'>"
+            . "<a href='{$url}' target='_blank' style='display:inline-block;background:#337ab7;color:#fff;padding:8px 16px;border-radius:3px;text-decoration:none;font-weight:bold;font-size:14px;'>Ver detalle del documento</a>"
+            . "</p>"
+            . "<p style='margin:0;font-family:Arial,sans-serif;font-size:12px;color:#777;'>Si el botón no funciona, copie este enlace en su navegador: <a href='{$url}' target='_blank'>{$url}</a></p>";
+    }
+
+    /**
+     * Genera el cuerpo HTML del correo de asignación dirigido al RESPONSABLE principal del documento.
+     */
+    public function generarBodyMailAsignacionResponsable($datosDoc)
+    {
+        $nombreDestinatario = $this->escaparCampoCorreo($datosDoc['nombre_destinatario'] ?? '', 'Responsable');
+        $listaCorresp       = $this->escaparCampoCorreo($datosDoc['nombres_corresponsables'] ?? '', '');
+        $td1 = "padding:6px 10px;border:1px solid #ddd;background:#f9f9f9;";
+        $td2 = "padding:6px 10px;border:1px solid #ddd;";
+
+        $asuntoHtml = "<div style='background-color:#fdf2f2;border-left:5px solid #d9534f;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
+            . "<h3 style='margin:0 0 8px 0;color:#b52b27;'>📄 Asignación de Documento de Entrada — Rol: RESPONSABLE</h3>"
+            . "<p style='margin:0;color:#333;'>Estimado(a) <strong>{$nombreDestinatario}</strong>,<br/>"
+            . "Se le informa que se le ha asignado el siguiente documento de entrada en calidad de <strong>Responsable principal</strong>. "
+            . "Por favor, gestione su respuesta o cierre en el Sistema de Gestión Documental antes de la <strong>Fecha de Plazo</strong>.</p>"
+            . "</div>"
+            . "<table style='border-collapse:collapse;width:100%;max-width:680px;font-family:Arial,sans-serif;font-size:14px;'>"
+            . "<tr><td style='{$td1}width:35%;'><strong>Rol Asignado:</strong></td>"
+            . "<td style='{$td2}'><span style='background:#d9534f;color:#fff;padding:2px 8px;border-radius:3px;font-weight:bold;'>Responsable Principal</span></td></tr>"
+            . $this->generarFilasAsignacion($datosDoc)
+            . ($listaCorresp !== '' ? "<tr><td style='{$td1}'><strong>Corresponsable(s) en copia de gestión:</strong></td><td style='{$td2}'>{$listaCorresp}</td></tr>" : "")
+            . "</table>"
+            . $this->generarPieLinkDetalle($datosDoc['id_documento'] ?? 0, "Ingrese directamente al detalle del documento para gestionarlo:");
+
+        return $this->generarBodyMailGenerico($asuntoHtml);
+    }
+
+    /**
+     * Genera el cuerpo HTML del correo de asignación dirigido a un CORRESPONSABLE del documento.
+     */
+    public function generarBodyMailAsignacionCorresponsable($datosDoc)
+    {
+        $nombreDestinatario = $this->escaparCampoCorreo($datosDoc['nombre_destinatario'] ?? '', 'Corresponsable');
+        $nombreResponsable  = $this->escaparCampoCorreo($datosDoc['nombre_responsable_principal'] ?? '', 'Sin asignar');
+        $td1 = "padding:6px 10px;border:1px solid #ddd;background:#f9f9f9;";
+        $td2 = "padding:6px 10px;border:1px solid #ddd;";
+
+        $asuntoHtml = "<div style='background-color:#fcf8e3;border-left:5px solid #f0ad4e;padding:12px 15px;margin-bottom:15px;font-family:Arial,sans-serif;'>"
+            . "<h3 style='margin:0 0 8px 0;color:#8a6d3b;'>📄 Asignación de Documento de Entrada — Rol: CORRESPONSABLE</h3>"
+            . "<p style='margin:0;color:#333;'>Estimado(a) <strong>{$nombreDestinatario}</strong>,<br/>"
+            . "Se le informa que se le ha asignado el siguiente documento de entrada en calidad de <strong>Corresponsable</strong>. "
+            . "Se solicita coordinar o apoyar al Responsable principal (<strong>{$nombreResponsable}</strong>) para su gestión dentro de la <strong>Fecha de Plazo</strong>.</p>"
+            . "</div>"
+            . "<table style='border-collapse:collapse;width:100%;max-width:680px;font-family:Arial,sans-serif;font-size:14px;'>"
+            . "<tr><td style='{$td1}width:35%;'><strong>Rol Asignado:</strong></td>"
+            . "<td style='{$td2}'><span style='background:#f0ad4e;color:#fff;padding:2px 8px;border-radius:3px;font-weight:bold;'>Corresponsable</span></td></tr>"
+            . "<tr><td style='{$td1}'><strong>Responsable Principal:</strong></td><td style='{$td2}'><strong>{$nombreResponsable}</strong></td></tr>"
+            . $this->generarFilasAsignacion($datosDoc)
+            . "</table>"
+            . $this->generarPieLinkDetalle($datosDoc['id_documento'] ?? 0, "Ingrese directamente al detalle del documento para revisar su seguimiento:");
+
+        return $this->generarBodyMailGenerico($asuntoHtml);
+    }
+
+    /**
+     * Envía los correos de asignación (Responsable y cada Corresponsable) de un documento recién ingresado.
+     * Los datos se leen desde la BD, por lo que siempre corresponden al documento indicado.
+     *
+     * @param int $idDocumento
+     * @return array Resumen: responsable_enviado (1 enviado, 0 sin correo, -1 error), corresponsables_enviados, errores
+     */
+    public function notificarAsignacionDocumentoPorId($idDocumento)
+    {
+        require_once __DIR__ . '/Conexion.php';
+        $idDoc = (int)$idDocumento;
+        $resumen = ['responsable_enviado' => 0, 'corresponsables_enviados' => 0, 'errores' => []];
+
+        $serviceConexion = new Conexion();
+        $cnx = $serviceConexion->conectar();
+        if (!$cnx || is_string($cnx)) {
+            $resumen['responsable_enviado'] = -1;
+            $resumen['errores'][] = 'No se pudo conectar a la base de datos.';
+            return $resumen;
+        }
+
+        $sqlDoc = "SELECT d.id_documento,
+                          DATEDIFF(d.fecha_plazo, CURDATE()) AS dias_restantes,
+                          DATE_FORMAT(d.fecha_recepcion, '%d-%m-%Y') AS fecha_recepcion_fmt,
+                          DATE_FORMAT(d.fecha_plazo, '%d-%m-%Y') AS fecha_plazo_fmt,
+                          dd.num_documento, dd.num_providencia, dd.num_proceso,
+                          dd.materia, dd.incluye, dd.comentario, dd.id_responsable,
+                          COALESCE(td.tipo_documento, 'Documento') AS tipo_documento,
+                          COALESCE(s.nombre_subcontrato, '') AS nombre_subcontrato,
+                          COALESCE(c.nombre_contrato, '') AS nombre_contrato,
+                          u.nombre AS resp_nombre, u.apellido_p AS resp_apellido_p,
+                          u.apellido_m AS resp_apellido_m, u.correo AS resp_correo
+                   FROM documento d
+                   INNER JOIN detalle_documento dd ON d.id_documento = dd.id_documento
+                   LEFT JOIN tipo_documento td ON dd.id_tipo_doc = td.id_tipo_doc
+                   LEFT JOIN subcontrato s ON d.id_subcontrato = s.id_subcontrato
+                   LEFT JOIN contrato c ON s.id_contrato = c.id_contrato
+                   LEFT JOIN usuario u ON dd.id_responsable = u.id_usuario
+                   WHERE d.id_documento = {$idDoc}
+                   LIMIT 1";
+        $rsDoc = @mysqli_query($cnx, $sqlDoc);
+        $doc = $rsDoc ? mysqli_fetch_assoc($rsDoc) : null;
+        if ($rsDoc) {
+            mysqli_free_result($rsDoc);
+        }
+        if (!$doc) {
+            mysqli_close($cnx);
+            $resumen['responsable_enviado'] = -1;
+            $resumen['errores'][] = "No se encontró el documento {$idDoc}.";
+            return $resumen;
+        }
+
+        $corresponsables = [];
+        $nombresCorresp = [];
+        $rsCorr = @mysqli_query($cnx, "SELECT u.id_usuario, u.nombre, u.apellido_p, u.apellido_m, u.correo
+                                       FROM corresponsable cd
+                                       INNER JOIN usuario u ON cd.id_usuario_corresponsable = u.id_usuario
+                                       WHERE cd.id_documento = {$idDoc}");
+        if ($rsCorr) {
+            while ($r = mysqli_fetch_assoc($rsCorr)) {
+                $nom = trim(($r['nombre'] ?? '') . ' ' . ($r['apellido_p'] ?? '') . ' ' . ($r['apellido_m'] ?? ''));
+                if ($nom !== '') {
+                    $nombresCorresp[] = $nom;
+                }
+                $corresponsables[] = ['id_usuario' => (int)$r['id_usuario'], 'nombre' => $nom, 'correo' => trim((string)($r['correo'] ?? ''))];
+            }
+            mysqli_free_result($rsCorr);
+        }
+        mysqli_close($cnx);
+
+        $nombreResponsable = trim(($doc['resp_nombre'] ?? '') . ' ' . ($doc['resp_apellido_p'] ?? '') . ' ' . ($doc['resp_apellido_m'] ?? ''));
+        $datosBase = $doc;
+        $datosBase['nombre_responsable_principal'] = $nombreResponsable !== '' ? $nombreResponsable : 'Sin responsable asignado';
+        $datosBase['nombres_corresponsables'] = implode(', ', $nombresCorresp);
+        $refDoc = $doc['num_documento'] ?: $idDoc;
+
+        // 1. RESPONSABLE principal
+        $correoResp = trim((string)($doc['resp_correo'] ?? ''));
+        if ($correoResp !== '') {
+            try {
+                $datos = $datosBase;
+                $datos['nombre_destinatario'] = $nombreResponsable;
+                $this->enviarMail("Asignación de documento de entrada - Responsable (Doc. N° {$refDoc})", $this->generarBodyMailAsignacionResponsable($datos), $correoResp);
+                $resumen['responsable_enviado'] = 1;
+            } catch (Throwable $e) {
+                $resumen['responsable_enviado'] = -1;
+                $resumen['errores'][] = "Error enviando correo de asignación al responsable en doc {$idDoc}: " . $e->getMessage();
+            }
+        }
+
+        // 2. CORRESPONSABLES
+        foreach ($corresponsables as $corr) {
+            if ($corr['correo'] === '') {
+                $resumen['errores'][] = "Corresponsable {$corr['id_usuario']} sin correo en doc {$idDoc}.";
+                continue;
+            }
+            try {
+                $datos = $datosBase;
+                $datos['nombre_destinatario'] = $corr['nombre'];
+                $this->enviarMail("Asignación de documento de entrada - Corresponsable (Doc. N° {$refDoc})", $this->generarBodyMailAsignacionCorresponsable($datos), $corr['correo']);
+                $resumen['corresponsables_enviados']++;
+            } catch (Throwable $e) {
+                $resumen['errores'][] = "Error enviando correo de asignación a corresponsable {$corr['id_usuario']} en doc {$idDoc}: " . $e->getMessage();
+            }
+        }
+
+        return $resumen;
+    }
+
+    /**
      * Evalúa y notifica si un documento puntual (por ID) ya cumplió su fecha de atraso.
      */
     public function notificarAtrasoDocumentoPorId($idDocumento, $forzarEnvio = false)

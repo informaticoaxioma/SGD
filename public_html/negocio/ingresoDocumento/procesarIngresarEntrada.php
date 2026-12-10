@@ -259,89 +259,17 @@ if ($_POST) {
         unset($documentosRelacionados);
         $serviceMail = new Mail();
 
-        // Obtener datos del responsable principal
-        $responsable = $serviceUsuario->getUsuarioPorId($idResponsable);
-        $nombreResponsablePrincipal = "";
-        if (is_object($responsable) && method_exists($responsable, 'getNombre')) {
-            $nombreResponsablePrincipal = trim($responsable->getNombre() . " " . $responsable->getApellidoP() . " " . $responsable->getApellidoM());
-        }
-
-        // 1. Correo para el RESPONSABLE principal
-        $tituloResponsable = "Asignación de documento de entrada";
-        $asuntoResponsable = "Se le ha asignado un documento de entrada como <strong>Responsable</strong>. <br/>"
-            . "<strong>Rol:</strong> Responsable <br/>"
-            . "<strong>Número providencia:</strong> $numeroProv <br/>"
-            . "<strong>Número proceso:</strong> $numeroProceso <br/>"
-            . "<strong>Número Documento:</strong> $numeroDoc <br/>"
-            . "<strong>Materia: </strong>$materia <br/>"
-            . "<strong>Incluye:</strong> $incluye <br/>"
-            . "<strong>Comentarios: </strong>$comentarios <br/>"
-            . "<strong>Fecha recepción: </strong> $fechaRecepcion <br/>"
-            . "<strong>Fecha Plazo: </strong>$fechaPlazo";
-        $mensajeResponsable = $serviceMail->generarBodyMailGenerico($asuntoResponsable);
-
+        // 1 y 2. Correos de asignación diferenciados para RESPONSABLE y CORRESPONSABLES
+        // (mismo diseño que los correos de atraso, con link directo al detalle del documento)
         try {
-            $correo = is_object($responsable) ? $responsable->getCorreo() : "";
-
-            if ($correo) {
-                $serviceMail->enviarMail($tituloResponsable, $mensajeResponsable, $correo);
-                $exitoOperacion = 1;
-            } else {
-                // Handle the case where there's no email address
-                $exitoOperacion = 0; // Mail not sent due to missing email
+            $resumenAsignacion = $serviceMail->notificarAsignacionDocumentoPorId($idDocumento);
+            $exitoOperacion = $resumenAsignacion['responsable_enviado'];
+            foreach ($resumenAsignacion['errores'] as $errorAsignacion) {
+                error_log($errorAsignacion);
             }
-        } catch (Exception $e) {
-            error_log("Error sending email: " . $e->getMessage());
-            $exitoOperacion = -1; // Mail sending failed
         } catch (Throwable $t) {
-            error_log("Error: " . $t->getMessage());
-            $exitoOperacion = -1; // Other failures
-        }
-
-        // 2. Correo diferenciado para los CO-RESPONSABLES (Corresponsables)
-        $corresponsables = [];
-        if (isset($_POST['idCorresponsable'])) {
-            $corresponsables = is_array($_POST['idCorresponsable'])
-                ? $_POST['idCorresponsable']
-                : array_filter(array_map('trim', explode(',', $_POST['idCorresponsable'])));
-        }
-
-        if (!empty($corresponsables)) {
-            $tituloCorresponsable = "Asignación de documento de entrada - Corresponsable";
-            $asuntoCorresponsable = "Se le ha asignado un documento de entrada en calidad de <strong>Corresponsable</strong>. <br/>"
-                . "<strong>Rol:</strong> Corresponsable <br/>"
-                . ($nombreResponsablePrincipal !== "" ? "<strong>Responsable principal:</strong> $nombreResponsablePrincipal <br/>" : "")
-                . "<strong>Número providencia:</strong> $numeroProv <br/>"
-                . "<strong>Número proceso:</strong> $numeroProceso <br/>"
-                . "<strong>Número Documento:</strong> $numeroDoc <br/>"
-                . "<strong>Materia: </strong>$materia <br/>"
-                . "<strong>Incluye:</strong> $incluye <br/>"
-                . "<strong>Comentarios: </strong>$comentarios <br/>"
-                . "<strong>Fecha recepción: </strong> $fechaRecepcion <br/>"
-                . "<strong>Fecha Plazo: </strong>$fechaPlazo";
-            $mensajeCorresponsable = $serviceMail->generarBodyMailGenerico($asuntoCorresponsable);
-
-            foreach ($corresponsables as $idUsuarioCorresponsable) {
-                try {
-                    // Get the corresponsable user details using their ID
-                    $corresponsable = $serviceUsuario->getUsuarioPorId($idUsuarioCorresponsable);
-                    $correoCorresponsable = is_object($corresponsable) ? $corresponsable->getCorreo() : "";
-
-                    // Check if the corresponsable has an email address
-                    if ($correoCorresponsable) {
-                        // Send differentiated email to corresponsable
-                        $serviceMail->enviarMail($tituloCorresponsable, $mensajeCorresponsable, $correoCorresponsable);
-                    } else {
-                        // Handle the case where there's no email address
-                        error_log("No email address for corresponsable ID: " . $idUsuarioCorresponsable);
-                    }
-                } catch (Exception $e) {
-                    // Log any exceptions for this corresponsable
-                    error_log("Error sending email to corresponsable ID " . $idUsuarioCorresponsable . ": " . $e->getMessage());
-                } catch (Throwable $t) {
-                    error_log("Error: " . $t->getMessage());
-                }
-            }
+            error_log("Error enviando correos de asignación del documento ID {$idDocumento}: " . $t->getMessage());
+            $exitoOperacion = -1;
         }
 
         // 3. Si el documento ingresado ya cumplió o venció su Fecha de Plazo, enviar alerta de atraso diferenciada a Responsable y Corresponsables
