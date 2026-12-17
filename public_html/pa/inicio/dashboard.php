@@ -145,8 +145,12 @@ class Consultas
         $sql = "SELECT UPPER(CONCAT(u.nombre,' ', u.apellido_p,' ', u.apellido_m)) AS usuario, UPPER(t.tipo_documento) AS tipo,UPPER(f.flujo) AS flujo,UPPER(CONCAT(r.nombre_entidad,' ',r.apellido_entidad)) AS remitente, UPPER(CONCAT(e.nombre_entidad,' ',e.apellido_entidad)) AS destinatario, 
         d.nombre_documento, d.mime_documento, d.tamano_documento, d.fecha_documento, d.fecha_recepcion, d.fecha_plazo, d.id_estado_doc, d.id_flujo, d.id_subcontrato, 
         de.id_documento, de.num_documento, de.num_providencia, de.num_proceso, de.id_remitente, de.id_destinatario, UPPER(de.materia) AS materia, de.antecedente, de.incluye, 
-        de.comentario, de.id_tipo_doc, de.id_responsable 
-            FROM detalle_documento de 
+        de.comentario, de.id_tipo_doc, de.id_responsable,
+        (SELECT b.detalle_respuesta FROM bitacora b
+            WHERE b.id_documento = de.id_documento
+            ORDER BY b.fecha_emision DESC, b.id_bitacora DESC
+            LIMIT 1) AS ultima_respuesta
+            FROM detalle_documento de
             INNER JOIN usuario u 
             ON u.id_usuario=de.id_responsable 
             INNER JOIN documento d 
@@ -695,6 +699,7 @@ $getUserPorContrato = $controller->getUserPorContrato($usuario[0]['id_contrato']
                                                     <th>Responsable</th>
                                                     <th>Origen - Destino</th>
                                                     <th>Materia</th>
+                                                    <th>Última Respuesta</th>
                                                     <th>Visualizar</th>
                                                 </tr>
                                             </thead>
@@ -805,6 +810,13 @@ $getUserPorContrato = $controller->getUserPorContrato($usuario[0]['id_contrato']
 
                                                 $prediccion = prediccionAtraso($usuarioResp, $tipoDoc, $pendientesUsuario,$fecha3);
 
+                                                // Última respuesta registrada en la bitácora (solo el detalle)
+                                                // Se decodifica primero porque la bitácora se guarda con htmlspecialchars() (&quot;, &amp;, ...)
+                                                $ultimaRespuesta = trim(html_entity_decode((string)($detallePorDocumento[$i]['ultima_respuesta'] ?? ''), ENT_QUOTES, 'UTF-8'));
+                                                $ultimaRespuestaHtml = ($ultimaRespuesta === '')
+                                                    ? 'N.A.'
+                                                    : nl2br(htmlspecialchars($ultimaRespuesta, ENT_QUOTES, 'UTF-8'));
+
 
                                                 if ($usuario[0]['id_perfil'] == 3 || $usuario[0]['id_perfil'] == 9) {
                                                     // Acciones o código a ejecutar si el perfil es 3 o 9
@@ -858,6 +870,7 @@ $getUserPorContrato = $controller->getUserPorContrato($usuario[0]['id_contrato']
                                                 <b>Remitente:</b> ' . $detallePorDocumento[$i]['remitente'] . '<br>
                                                 <b>Destinatario:</b> ' . $detallePorDocumento[$i]['destinatario'] . '</td>
                                                 <td>' . $detallePorDocumento[$i]['materia'] . '</td>
+                                                <td style="min-width:200px;">' . $ultimaRespuestaHtml . '</td>
                                                 <td style="text-align: center; vertical-align: middle;">
                                                     <a href="http://sgd.axioma.cl/pa/buscador/detalleDocumentoBuscador.php?idDocumento=' . $detallePorDocumento[$i]['id_documento'] . '" target="_blank">
                                                         <i class="fas fa-file-pdf" style="font-size: 35px; color: red;"></i> 

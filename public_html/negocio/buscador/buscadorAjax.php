@@ -85,7 +85,7 @@ switch ($id) {
 	    echo '<th>fecha_cierre</th>';
 //	    echo '<th>Vigencia</th>';
 	    echo '<th>Tipo Documento</th>';
-	    echo '<th>Materiales</th>';
+	    echo '<th>Materia</th>';
 	    echo '<th>Remitente</th>';
 	    echo '<th>Destinatario</th>';
 	    echo '<th>Responsable</th>';
