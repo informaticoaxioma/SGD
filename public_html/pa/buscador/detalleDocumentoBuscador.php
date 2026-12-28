@@ -1,4 +1,11 @@
 <?php
+//sin sesion activa se vuelve al login (read_and_close: la sesion se vuelve a abrir en el require siguiente)
+session_start(['read_and_close' => true]);
+if (!isset($_SESSION['usuario'])) {
+    header("location:../../index.php");
+    exit;
+}
+
 require_once '../../negocio/inicio/procesarActualizarDocumento.php';
 //eliminando las sesiones en el caso de q se cierre la ventana y no se guarden los datos
 //esto evitara q se escriba sobre una varable q ya contiene datos
@@ -1031,6 +1038,7 @@ $_SESSION['documentoPadre'] = $_GET['idDocumento'];
 
     <script src="../funcionesJS/cargarCalendario.js"></script>
     <script src="../funcionesJS/funcionesDetalleBuscador.js"></script>
+    <script src="../funcionesJS/controlSession.js"></script>
 
 
     <!--Sweet Alert -->

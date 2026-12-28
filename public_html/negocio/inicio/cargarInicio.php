@@ -9,6 +9,13 @@ require_once '../data/Zebra_Pagination.php';
 //Seteando valores de la sesion aun objeto
 $usuarioSession = new Usuario();
 session_start();
+
+//sin sesion activa se vuelve al login
+if (!isset($_SESSION['usuario'])) {
+    header("location:../index.php");
+    exit;
+}
+
 $usuarioSession = $_SESSION['usuario'];
 
 //destruyendo variables de sesion sin uso

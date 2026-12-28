@@ -1,5 +1,5 @@
-<!DOCTYPE html>
 <?php require_once '../negocio/inicio/cargarInicio.php'; ?>
+<!DOCTYPE html>
 <?php require_once 'gg/Controllers/Autoload.php'; 
 $autoload = new Autoload();?>
 
@@ -113,6 +113,7 @@ $autoload = new Autoload();?>
 
         <!--Funciones JS -->
         <script src="funcionesJS/llamadasAjax.js?v=<?= time() ?>"></script>
+        <script src="funcionesJS/controlSession.js"></script>
         <script src="funcionesJS/cargarCalendario.js"></script>
         <script src="funcionesJS/inicio/funcionesInicio.js"></script>
 
